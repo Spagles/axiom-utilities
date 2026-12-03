@@ -9,6 +9,7 @@ import com.moulberry.axiom.editor.windows.global_mask.ToolMaskWindow;
 import com.moulberry.axiom.mask.MaskManager;
 import com.moulberry.axiom.tools.Tool;
 import com.moulberry.axiom.tools.ToolManager;
+import dev.axiomutilities.NbtCompat;
 import dev.axiomutilities.PlacementOptions;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -76,7 +77,7 @@ public final class GlobalPresets {
         }
 
         public boolean hasPlacement() {
-            return this.data.contains("Placement") || this.data.getCompoundOrEmpty("Tool").contains("Addon");
+            return this.data.contains("Placement") || NbtCompat.compoundOrEmpty(this.data, "Tool").contains("Addon");
         }
 
         public boolean hasMask() {
@@ -89,24 +90,27 @@ public final class GlobalPresets {
 
         public String toolName() {
             if (this.hasTool()) {
-                return this.data.getCompoundOrEmpty("Tool").getStringOr("Name", "?");
+                return NbtCompat.stringOr(NbtCompat.compoundOrEmpty(this.data, "Tool"), "Name", "?");
             }
-            return this.data.getCompoundOrEmpty("Placement").getStringOr("Name", "?");
+            return NbtCompat.stringOr(NbtCompat.compoundOrEmpty(this.data, "Placement"), "Name", "?");
         }
 
         /** The tool this preset belongs to (from the brush or placement part), or null. */
         public Tool tool() {
-            CompoundTag tag = this.hasTool() ? this.data.getCompoundOrEmpty("Tool") : this.data.getCompoundOrEmpty("Placement");
-            return findTool(tag.getStringOr("Id", ""), tag.getStringOr("Class", ""));
+            CompoundTag tag = this.hasTool()
+                ? NbtCompat.compoundOrEmpty(this.data, "Tool")
+                : NbtCompat.compoundOrEmpty(this.data, "Placement");
+            return findTool(NbtCompat.stringOr(tag, "Id", ""), NbtCompat.stringOr(tag, "Class", ""));
         }
 
         /** Block shown on the preset's tile: first block of the brush, otherwise the saved active block. */
         public CustomBlockState iconBlock() {
             if (!this.iconResolved) {
                 this.iconResolved = true;
-                String block = findFirstBlock(this.data.getCompoundOrEmpty("Tool").getCompoundOrEmpty("Settings"));
+                String block = findFirstBlock(
+                    NbtCompat.compoundOrEmpty(NbtCompat.compoundOrEmpty(this.data, "Tool"), "Settings"));
                 if (block == null) {
-                    block = this.data.getStringOr("ActiveBlock", null);
+                    block = NbtCompat.stringOr(this.data, "ActiveBlock", null);
                 }
                 if (block != null) {
                     try {
@@ -153,8 +157,14 @@ public final class GlobalPresets {
             try (DirectoryStream<Path> stream = Files.newDirectoryStream(DIR, "*.nbt")) {
                 for (Path file : stream) {
                     try {
-                        CompoundTag tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-                        String name = tag.getStringOr("Name", "");
+                        // 1.20.5+ reads from a Path with an explicit NbtAccounter; 1.20.1 only has the File overload.
+                        CompoundTag tag;
+                        //? if >=1.20.5 {
+                        tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+                        //?} else {
+                        /*tag = NbtIo.readCompressed(file.toFile());
+                         *///?}
+                        String name = NbtCompat.stringOr(tag, "Name", "");
                         if (!name.isEmpty()) {
                             result.add(new Preset(name, file, tag));
                         }
@@ -249,7 +259,12 @@ public final class GlobalPresets {
         Path path = existing != null ? existing.path() : DIR.resolve(fileNameFor(name));
         try {
             Files.createDirectories(DIR);
+            // 1.20.5+ writes to a Path; 1.20.1 only has the File overload.
+            //? if >=1.20.5 {
             NbtIo.writeCompressed(root, path);
+            //?} else {
+            /*NbtIo.writeCompressed(root, path.toFile());
+             *///?}
         } catch (Exception e) {
             log("Failed to save preset: " + e);
             return "Failed to save: " + e.getMessage();
@@ -274,48 +289,48 @@ public final class GlobalPresets {
         StringBuilder warnings = new StringBuilder();
 
         if (parts.tool() && preset.hasTool()) {
-            CompoundTag toolTag = data.getCompoundOrEmpty("Tool");
-            Tool tool = findTool(toolTag.getStringOr("Id", ""), toolTag.getStringOr("Class", ""));
+            CompoundTag toolTag = NbtCompat.compoundOrEmpty(data, "Tool");
+            Tool tool = findTool(NbtCompat.stringOr(toolTag, "Id", ""), NbtCompat.stringOr(toolTag, "Class", ""));
             if (tool == null) {
-                warnings.append("Tool '").append(toolTag.getStringOr("Name", "?")).append("' not found. ");
+                warnings.append("Tool '").append(NbtCompat.stringOr(toolTag, "Name", "?")).append("' not found. ");
             } else {
                 ToolManager.setTool(tool.getClass());
                 tool.reset();
-                tool.loadSettings(toolTag.getCompoundOrEmpty("Settings").copy());
+                tool.loadSettings(NbtCompat.compoundOrEmpty(toolTag, "Settings").copy());
             }
         }
 
         if (parts.placement() && preset.hasPlacement()) {
             // 1.2.0 stored placement inside the tool part as "Addon"
             CompoundTag placement = data.contains("Placement")
-                ? data.getCompoundOrEmpty("Placement")
-                : data.getCompoundOrEmpty("Tool").getCompoundOrEmpty("Addon");
-            CompoundTag identity = data.contains("Placement") ? placement : data.getCompoundOrEmpty("Tool");
-            Tool tool = findTool(identity.getStringOr("Id", ""), identity.getStringOr("Class", ""));
+                ? NbtCompat.compoundOrEmpty(data, "Placement")
+                : NbtCompat.compoundOrEmpty(NbtCompat.compoundOrEmpty(data, "Tool"), "Addon");
+            CompoundTag identity = data.contains("Placement") ? placement : NbtCompat.compoundOrEmpty(data, "Tool");
+            Tool tool = findTool(NbtCompat.stringOr(identity, "Id", ""), NbtCompat.stringOr(identity, "Class", ""));
             if (tool != null) {
                 PlacementOptions.loadAddonSettings(tool, placement);
             }
         }
 
         if (parts.mask() && preset.hasMask()) {
-            CompoundTag maskTag = data.getCompoundOrEmpty("Mask");
-            boolean useScript = maskTag.getBooleanOr("UseScript", false);
-            ToolMaskWindow.loadSettings(maskTag.getCompoundOrEmpty("Visual"));
-            ToolMaskWindow.loadSettingsScript(maskTag.getCompoundOrEmpty("Script"));
+            CompoundTag maskTag = NbtCompat.compoundOrEmpty(data, "Mask");
+            boolean useScript = NbtCompat.booleanOr(maskTag, "UseScript", false);
+            ToolMaskWindow.loadSettings(NbtCompat.compoundOrEmpty(maskTag, "Visual"));
+            ToolMaskWindow.loadSettingsScript(NbtCompat.compoundOrEmpty(maskTag, "Script"));
             MaskManager.useLuaScript = useScript;
-            MaskManager.mode[0] = maskTag.getIntOr("Mode", 0);
+            MaskManager.mode[0] = NbtCompat.intOr(maskTag, "Mode", 0);
             // The mask window decides between "Mask" and "Scripting" by its selected tab; switch it.
             setMaskTab(useScript ? 2 : 1);
-            if (maskTag.getBooleanOr("WindowOpen", true)) {
+            if (NbtCompat.booleanOr(maskTag, "WindowOpen", true)) {
                 EditorWindowType.TOOL_MASKS.setOpen(true);
             }
         }
 
         if (parts.block() && preset.hasBlock()) {
             try {
-                CustomBlockState state = ServerCustomBlocks.deserialize(data.getStringOr("ActiveBlock", ""));
+                CustomBlockState state = ServerCustomBlocks.deserialize(NbtCompat.stringOr(data, "ActiveBlock", ""));
                 if (state == null) {
-                    warnings.append("Block '").append(data.getStringOr("ActiveBlock", "")).append("' not found. ");
+                    warnings.append("Block '").append(NbtCompat.stringOr(data, "ActiveBlock", "")).append("' not found. ");
                 } else {
                     activeBlockHistory().setActive(state);
                 }
@@ -366,10 +381,17 @@ public final class GlobalPresets {
     /** Depth-first search for the first string tag called "Block" (how Axiom tools store their block lists). */
     private static String findFirstBlock(Tag tag) {
         if (tag instanceof CompoundTag compound) {
-            if (compound.get("Block") instanceof StringTag(String value) && !value.isEmpty()) {
-                return value;
+            //? if >=1.21.5 {
+            if (compound.get("Block") instanceof StringTag stringTag && !stringTag.value().isEmpty()) {
+                return stringTag.value();
             }
             for (String key : compound.keySet()) {
+            //?} else {
+            /*if (compound.get("Block") instanceof StringTag stringTag && !stringTag.getAsString().isEmpty()) {
+                return stringTag.getAsString();
+            }
+            for (String key : compound.getAllKeys()) {
+             *///?}
                 String found = findFirstBlock(compound.get(key));
                 if (found != null) {
                     return found;

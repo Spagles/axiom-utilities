@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+New Utilities features, and builds for eight Minecraft versions.
+
+- **Utilities UI group**: options in Tool Options are reorganized under a unified *Utilities* section with *Placement* and *Updates* subgroups.
+- **Target fluids & non-solid blocks**: per-tool toggles in *Placement* let brush cursors and strokes land directly on water/lava and grass/plants instead of passing through them (saved in `placement.json` and Global Presets).
+- **Automatic block updates & fluid/gravity ticks**: new *Updates* subgroup with *Trigger block updates* (cascading neighbor shape updates clear floating grass, double plants and fences in the same Undo step) and *Tick blocks* (triggers fluid flow and falling blocks with automatic spread tracking for full `Ctrl+Z` Undo support).
+- **Multi-version support**: builds for Minecraft 1.20.1, 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3 (Axiom 6.1.x).
+
 ## 1.0.0+mc26.3
 
 First public release, for Minecraft 26.3 and Axiom 6.1.x.

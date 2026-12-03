@@ -4,3 +4,11 @@ libs/
 .idea/
 *.iml
 .vscode/
+/com/
+/.gradle/
+.gradle/
+publish/.gradle/
+publish/build/
+.env
+*.env
+!publish/.gitignore

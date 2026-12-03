@@ -1,0 +1,45 @@
+# Centralized metadata for every build node (see stonecutter.properties.toml docs:
+# https://stonecutter.kikugie.dev/wiki/config/properties). Per-version values live in the
+# ["<version>"] tables below; everything else is shared.
+# NOTE: mod.version / author / links mirror mod.properties (kept in sync manually).
+mod.id = "axiom_utilities"
+# Jar/file name stem (fabric.mod.json `id` keeps the underscore form above).
+mod.artifact = "axiom-utilities"
+mod.name = "Axiom Utilities"
+mod.version = "1.1.0"
+mod.author = "Vivegass"
+mod.homepage = "https://modrinth.com/mod/axiom-utilities"
+mod.sources = "https://github.com/Vivegass/axiom-utilities"
+mod.issues = "https://github.com/Vivegass/axiom-utilities/issues"
+mod.description = "Unofficial quality-of-life addon for the Axiom editor: offset target point for every tool, painting into the air next to blocks, global presets (brush + placement + mask + block) and a block pipette."
+
+deps.fabric_loader = "0.20.1"
+deps.axiom = ">=6.1.5 <6.2"
+# Fabric Loom version applied by loom-back-compat to every node
+# (remap variant for 1.20.1-1.21.11, plain variant for 26.1+).
+loomx.loom_version = "1.19.7"
+
+["1.20.1"]
+# fabric.mod.json `minecraft` dependency range
+mod.mc_compat = ">=1.20.1 <1.20.2"
+
+["1.21.1"]
+mod.mc_compat = ">=1.21.1 <1.21.2"
+
+["1.21.4"]
+mod.mc_compat = ">=1.21.4 <1.21.5"
+
+["1.21.8"]
+mod.mc_compat = ">=1.21.8 <1.21.9"
+
+["1.21.11"]
+mod.mc_compat = ">=1.21.11 <1.22"
+
+["26.1"]
+mod.mc_compat = ">=26.1 <26.2"
+
+["26.2"]
+mod.mc_compat = ">=26.2 <26.3"
+
+["26.3"]
+mod.mc_compat = ">=26.3 <27"

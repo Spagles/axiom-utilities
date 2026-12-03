@@ -26,7 +26,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li>offset - move the tool's target point from the hit block to the neighbouring block on the hit face;</li>
  *   <li>airLayer - painter tools paint into air blocks touching the surface instead of into the surface blocks;</li>
- *   <li>thickness - how many blocks away from the surface the air layer reaches.</li>
+ *   <li>thickness - how many blocks away from the surface the air layer reaches;</li>
+ *   <li>hitFluids - the shared tool raycast stops on water/lava surfaces;</li>
+ *   <li>hitNonSolid - the shared tool raycast stops on blocks without collision (grass, flowers, ...).</li>
  * </ul>
  */
 public final class PlacementOptions {
@@ -38,6 +40,8 @@ public final class PlacementOptions {
     private static final Map<String, Boolean> OFFSET = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> AIR_LAYER = new ConcurrentHashMap<>();
     private static final Map<String, Integer> THICKNESS = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> HIT_FLUIDS = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> HIT_NON_SOLID = new ConcurrentHashMap<>();
 
     static {
         load();
@@ -56,6 +60,11 @@ public final class PlacementOptions {
     /** Tools that build their stroke from MaskManager.createSolidDestMask(). */
     public static boolean supportsAirLayer(Tool tool) {
         return tool instanceof PainterTool || tool instanceof NoisePainterTool || tool instanceof GradientPainterTool;
+    }
+
+    /** Every Axiom tool targets the world through RayCaster.raycast, so the targeting options apply to all of them. */
+    public static boolean supportsTargeting(Tool tool) {
+        return tool != null;
     }
 
     // ---- getters / setters ----
@@ -88,18 +97,41 @@ public final class PlacementOptions {
         save();
     }
 
+    public static boolean isHitFluidsEnabled(Tool tool) {
+        return supportsTargeting(tool) && HIT_FLUIDS.getOrDefault(key(tool), Boolean.FALSE);
+    }
+
+    public static void setHitFluidsEnabled(Tool tool, boolean enabled) {
+        HIT_FLUIDS.put(key(tool), enabled);
+        save();
+    }
+
+    public static boolean isHitNonSolidEnabled(Tool tool) {
+        return supportsTargeting(tool) && HIT_NON_SOLID.getOrDefault(key(tool), Boolean.FALSE);
+    }
+
+    public static void setHitNonSolidEnabled(Tool tool, boolean enabled) {
+        HIT_NON_SOLID.put(key(tool), enabled);
+        save();
+    }
+
     /** Writes this addon's per-tool options into a preset. */
     public static void writeAddonSettings(Tool tool, net.minecraft.nbt.CompoundTag tag) {
         tag.putBoolean("Offset", OFFSET.getOrDefault(key(tool), Boolean.FALSE));
         tag.putBoolean("AirLayer", AIR_LAYER.getOrDefault(key(tool), Boolean.FALSE));
         tag.putInt("Thickness", getThickness(tool));
+        tag.putBoolean("HitFluids", HIT_FLUIDS.getOrDefault(key(tool), Boolean.FALSE));
+        tag.putBoolean("HitNonSolid", HIT_NON_SOLID.getOrDefault(key(tool), Boolean.FALSE));
     }
 
     /** Restores this addon's per-tool options from a preset. */
     public static void loadAddonSettings(Tool tool, net.minecraft.nbt.CompoundTag tag) {
-        OFFSET.put(key(tool), tag.getBooleanOr("Offset", false));
-        AIR_LAYER.put(key(tool), tag.getBooleanOr("AirLayer", false));
-        THICKNESS.put(key(tool), Math.max(1, Math.min(MAX_THICKNESS, tag.getIntOr("Thickness", 1))));
+        OFFSET.put(key(tool), NbtCompat.booleanOr(tag, "Offset", false));
+        AIR_LAYER.put(key(tool), NbtCompat.booleanOr(tag, "AirLayer", false));
+        THICKNESS.put(key(tool), Math.max(1, Math.min(MAX_THICKNESS, NbtCompat.intOr(tag, "Thickness", 1))));
+        // presets saved before these options existed have no such tags: reset to false
+        HIT_FLUIDS.put(key(tool), NbtCompat.booleanOr(tag, "HitFluids", false));
+        HIT_NON_SOLID.put(key(tool), NbtCompat.booleanOr(tag, "HitNonSolid", false));
         save();
     }
 
@@ -110,6 +142,28 @@ public final class PlacementOptions {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** True while an Axiom tool is in use and the block pipette is not picking. */
+    private static boolean isRaycastOverrideActive() {
+        if (Eyedropper.isActive()) {
+            return false;
+        }
+        try {
+            return ToolManager.isToolActive();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** True when the shared raycast should be forced to include fluids for the active tool. */
+    public static boolean forceFluids() {
+        return isRaycastOverrideActive() && isHitFluidsEnabled(activeTool());
+    }
+
+    /** True when the shared raycast should be forced to include blocks without collision for the active tool. */
+    public static boolean forceNonSolid() {
+        return isRaycastOverrideActive() && isHitNonSolidEnabled(activeTool());
     }
 
     /** Returns the offset result if the active tool has the option enabled, otherwise the same object. */
@@ -141,9 +195,12 @@ public final class PlacementOptions {
                 return;
             }
             JsonObject obj = root.getAsJsonObject();
-            if (obj.has("offset") || obj.has("airLayer") || obj.has("thickness")) {
+            if (obj.has("offset") || obj.has("airLayer") || obj.has("thickness")
+                || obj.has("hitFluids") || obj.has("hitNonSolid")) {
                 readBooleans(obj.get("offset"), OFFSET);
                 readBooleans(obj.get("airLayer"), AIR_LAYER);
+                readBooleans(obj.get("hitFluids"), HIT_FLUIDS);
+                readBooleans(obj.get("hitNonSolid"), HIT_NON_SOLID);
                 if (obj.get("thickness") instanceof JsonObject t) {
                     t.entrySet().forEach(e -> {
                         if (e.getValue().isJsonPrimitive()) {
@@ -175,6 +232,8 @@ public final class PlacementOptions {
         root.add("offset", GSON.toJsonTree(OFFSET));
         root.add("airLayer", GSON.toJsonTree(AIR_LAYER));
         root.add("thickness", GSON.toJsonTree(THICKNESS));
+        root.add("hitFluids", GSON.toJsonTree(HIT_FLUIDS));
+        root.add("hitNonSolid", GSON.toJsonTree(HIT_NON_SOLID));
         try (Writer writer = Files.newBufferedWriter(CONFIG, StandardCharsets.UTF_8)) {
             GSON.toJson(root, writer);
         } catch (Exception e) {

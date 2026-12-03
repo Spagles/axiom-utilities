@@ -20,7 +20,7 @@
 
 ## Features
 
-Everything lives inside Axiom's own **Tool Options** window and **Select Block** dialog — no new keybinds, no extra screens.
+Everything lives inside Axiom's own **Tool Options** window and **Select Block** dialog — no new keybinds, no extra screens. All options sit under a unified **Utilities** section, split into **Placement** and **Updates** subgroups.
 
 ### Offset target point — for every tool
 The Modelling and Shape tools have an *Offset target point* checkbox that aims at the block **next to** the face you look at instead of the block itself. Axiom Utilities adds that checkbox to every other tool (under **Placement**), remembered per tool.
@@ -33,6 +33,15 @@ The Modelling and Shape tools have an *Offset target point* checkbox that aims a
 Painter, Noise Painter and Gradient Painter normally only recolour existing blocks. Tick **Paint in air next to blocks** and they paint into the air layer that touches the surface instead, keeping all their settings — block percentages, noise, gradients, masks. **Layer thickness** (1–6) controls how far from the surface the layer reaches.
 
 ![Paint in air next to blocks](publishing/media/paint-in-air-terrain.webp)
+
+### Target fluids & non-solid blocks
+Brushes normally pass straight through water, lava, grass and plants — the cursor snaps to the solid block behind them. The **Placement** subgroup adds per-tool toggles that let the cursor and strokes land directly on **fluids** and **non-solid blocks** instead: paint on top of a lake, fill tall grass with noise, or build a shape on a flower field. Saved per tool in `placement.json` and included in Global Presets.
+
+### Automatic block updates & fluid/gravity ticks
+The **Updates** subgroup adds two per-tool toggles:
+
+- **Trigger block updates** — placed blocks fire cascading neighbor shape updates, so floating grass, double plants, fences and similar clear themselves in the same action and stay inside one Undo step.
+- **Tick blocks** — placed blocks receive fluid flow and falling-block ticks, with automatic spread tracking: the whole flowing river or collapsing sand column is part of one `Ctrl+Z`.
 
 ### Global presets
 A **Global presets** section at the bottom of Tool Options saves the current state and brings it back in one click:
@@ -58,30 +67,32 @@ The **Select Block** dialog (opened from any block list — Painter, Gradient Pa
 
 | | |
 |---|---|
-| Minecraft | 26.3 |
+| Minecraft | 1.20.1, 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3 (one jar per version) |
 | Loader | Fabric Loader 0.16+ |
 | Axiom | 6.1.x (built and tested against 6.1.5) |
-| Java | 25 |
+| Java | 17 for 1.20.1 · 21 for 1.21.x · 25 for 26.x |
 | Side | client only |
 
 Axiom Utilities hooks into Axiom's internals, so it is pinned to Axiom 6.1.x. If a newer Axiom breaks it, the game still starts — the affected feature just stops showing up — until an update is released.
 
 ## Installation
 
-1. Install Fabric Loader and Axiom for Minecraft 26.3.
-2. Download `axiom-utilities-<version>.jar` from [Modrinth](https://modrinth.com/mod/axiom-utilities) or [Releases](https://github.com/Vivegass/axiom-utilities/releases) and drop it into your `mods` folder.
+1. Install Fabric Loader and Axiom for your Minecraft version (1.20.1 – 26.3).
+2. Download the jar matching your version, `axiom-utilities-<version>+mc<version>.jar`, from [Modrinth](https://modrinth.com/mod/axiom-utilities) or [Releases](https://github.com/Vivegass/axiom-utilities/releases) and drop it into your `mods` folder.
 
 Settings are stored in `config/axiom-utilities/` (`placement.json` and `presets/`).
 
 ## Building
 
-The mod is built with plain `javac` (Minecraft 26.3 ships unobfuscated, so no Loom/remapping is needed). It compiles against the libraries a [Prism Launcher](https://prismlauncher.org/) install already has after launching Minecraft 26.3 with Fabric once.
+The mod builds for eight Minecraft versions (`1.20.1`, `1.21.1`, `1.21.4`, `1.21.8`, `1.21.11`, `26.1`, `26.2`, `26.3`) from a single code base with a multi-version Gradle + Stonecutter setup. Common code is written in a Java 17+ compatible syntax — the lowest runtime in the matrix; version-specific differences are handled by Stonecutter.
 
-1. Put `Axiom-6.1.x-for-MC26.3.jar` into `libs/` (Axiom is not redistributable, so it is not in this repository).
-2. Run `./build.sh` (Git Bash on Windows works). Set `JAVA_HOME`, `PRISM` or `AXIOM` if your paths differ.
-3. The jar is written to `build/libs/`.
+1. Put the `Axiom-6.1.x-for-MC<version>.jar` files into `libs/` (Axiom is not redistributable, so they are not in this repository).
+2. Run `./build.sh` (Git Bash on Windows works) — it builds the whole version matrix. Set `JAVA_HOME`, `PRISM` or `AXIOM` if your paths differ.
+3. Jars are written per version: `versions/<mc>/build/libs/axiom-utilities-<version>+mc<mc>.jar`.
 
-Mod version, author and links live in `mod.properties`; `fabric.mod.json` is generated from it. The icon is drawn by `tools/make_icon.py` (Pillow).
+Mod version, author and links live in `mod.properties`; `fabric.mod.json` is generated per version. The icon is drawn by `tools/make_icon.py` (Pillow).
+
+Releases are uploaded from `publish/`: `./gradlew publishMods` is a dry run by default, `-Prelease` uploads to CurseForge and Modrinth, and `-PmcVersion=<mc>` publishes a single jar instead of the whole matrix. See the header of `publish/build.gradle.kts` for details.
 
 ## License
 

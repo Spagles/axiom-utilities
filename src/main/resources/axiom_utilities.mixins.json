@@ -2,14 +2,16 @@
   "required": false,
   "minVersion": "0.8",
   "package": "dev.axiomutilities.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_${java_version}",
   "client": [
     "RayCasterMixin",
     "ToolOptionsWindowMixin",
     "MaskManagerMixin",
     "SelectBlockWidgetMixin",
     "UserActionMixin",
-    "WorldRenderHookMixin"
+    "WorldRenderHookMixin",
+    "DispatcherMixin",
+    "ClientLevelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
