@@ -216,7 +216,7 @@ public final class BlockUpdateOptions {
         int maxY = level.getMaxY();
         //?} else {
         /*int minY = level.getMinBuildHeight();
-        int maxY = level.getMaxBuildHeight();
+        int maxY = level.getMaxBuildHeight() - 1;
          *///?}
 
         // Seed the queue with every changed position and its six direct neighbours. Both the
@@ -548,12 +548,12 @@ public final class BlockUpdateOptions {
 
         @Override
         public boolean isFluidAtPosition(BlockPos pos, java.util.function.Predicate<FluidState> predicate) {
-            return base.isFluidAtPosition(pos, predicate);
+            return predicate.test(getFluidState(pos));
         }
 
         @Override
         public boolean isStateAtPosition(BlockPos pos, java.util.function.Predicate<BlockState> predicate) {
-            return base.isStateAtPosition(pos, predicate);
+            return predicate.test(getBlockState(pos));
         }
 
         @Override
