@@ -161,8 +161,9 @@ public final class BlockUpdateOptions {
             return;
         }
 
-        pendingWorld = level.dimension();
-        pendingTickPositions = new PositionSet();
+        boolean collectTicks = tickBlocks && serverCanTickBlocks();
+        pendingWorld = collectTicks ? level.dimension() : null;
+        pendingTickPositions = collectTicks ? new PositionSet() : null;
         RUNNING.set(true);
         try {
             applyUpdates(forwards, backwards, level);
@@ -300,7 +301,7 @@ public final class BlockUpdateOptions {
     /** Adds a position to the server tick packet; {@link PositionSet} deduplicates. */
     private static void recordTickPosition(int x, int y, int z) {
         if (pendingTickPositions == null) {
-            pendingTickPositions = new PositionSet();
+            return;
         }
         pendingTickPositions.add(x, y, z);
         // Split oversized strokes (diagonal Freehand Draw) into several precise packets instead
@@ -313,10 +314,11 @@ public final class BlockUpdateOptions {
     /** Queues the accumulated tick positions (gated on the tickBlocks setting). */
     private static void flushTickPositions() {
         PositionSet positions = pendingTickPositions;
-        pendingTickPositions = new PositionSet();
         if (positions == null || positions.isEmpty() || !tickBlocks || !serverCanTickBlocks()) {
+            pendingTickPositions = null;
             return;
         }
+        pendingTickPositions = new PositionSet();
         ResourceKey<Level> world = pendingWorld;
         if (world != null) {
             TickSpreadTracker.enqueueTickPackets(world, positions);
