@@ -222,16 +222,18 @@ public final class BlockUpdateOptions {
         // positions themselves and all neighbours are included in the server tick packet: when a
         // brush (Painter, Freehand Draw, ...) drops a block into a stream, the surrounding water
         // must receive a tick to re-route around it and to dry up the cut-off flow below.
+        // `seeded` tracks positions currently sitting in `queue` so cascading updates do not enqueue duplicates.
         forwards.forEach((x, y, z, state) -> {
             recordTickPosition(x, y, z);
             long self = BlockPos.asLong(x, y, z);
-            if (seeded.add(self)) {
+            if (y >= minY && y <= maxY && seeded.add(self)) {
                 queue.add(self);
             }
             for (Direction direction : DIRECTIONS) {
                 long neighbor = BlockPos.offset(self, direction);
-                recordTickPosition(BlockPos.getX(neighbor), BlockPos.getY(neighbor), BlockPos.getZ(neighbor));
-                if (seeded.add(neighbor)) {
+                int ny = BlockPos.getY(neighbor);
+                recordTickPosition(BlockPos.getX(neighbor), ny, BlockPos.getZ(neighbor));
+                if (ny >= minY && ny <= maxY && seeded.add(neighbor)) {
                     queue.add(neighbor);
                 }
             }
@@ -240,6 +242,7 @@ public final class BlockUpdateOptions {
         int processed = 0;
         while (queue.size() > 0 && processed < MAX_CASCADED_UPDATES) {
             long pos = queue.poll();
+            seeded.remove(pos);
             processed++;
             int x = BlockPos.getX(pos);
             int y = BlockPos.getY(pos);
@@ -283,9 +286,12 @@ public final class BlockUpdateOptions {
                 recordTickPosition(x, y, z);
                 for (Direction direction : DIRECTIONS) {
                     long neighbor = BlockPos.offset(pos, direction);
-                    recordTickPosition(BlockPos.getX(neighbor), BlockPos.getY(neighbor), BlockPos.getZ(neighbor));
+                    int ny = BlockPos.getY(neighbor);
+                    recordTickPosition(BlockPos.getX(neighbor), ny, BlockPos.getZ(neighbor));
                     // The change may break or reshape its own neighbours: re-check them too.
-                    queue.add(neighbor);
+                    if (ny >= minY && ny <= maxY && seeded.add(neighbor)) {
+                        queue.add(neighbor);
+                    }
                 }
             }
         }
@@ -663,6 +669,40 @@ public final class BlockUpdateOptions {
                 grow();
             }
             return true;
+        }
+
+        void remove(long value) {
+            if (value == 0) {
+                if (hasZero) {
+                    hasZero = false;
+                    count--;
+                }
+                return;
+            }
+            long[] localKeys = keys;
+            int index = hash(value) & mask;
+            long key;
+            while ((key = localKeys[index]) != 0) {
+                if (key == value) {
+                    count--;
+                    int hole = index;
+                    while (true) {
+                        index = (index + 1) & mask;
+                        long next = localKeys[index];
+                        if (next == 0) {
+                            localKeys[hole] = 0;
+                            return;
+                        }
+                        int natural = hash(next) & mask;
+                        if ((index > hole && (natural <= hole || natural > index))
+                            || (index < hole && (natural <= hole && natural > index))) {
+                            localKeys[hole] = next;
+                            hole = index;
+                        }
+                    }
+                }
+                index = (index + 1) & mask;
+            }
         }
 
         private void grow() {
